@@ -1,0 +1,149 @@
+﻿<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Costaff Global | Talent as a Service</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <script type="module" crossorigin src="/assets/index-CTwOuyfv.js?v=expense-management"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Bj8_fTIg.css">
+  <link rel="stylesheet" href="/assets/costaff-ui.css?v=search-fix">
+</head>
+
+<body>
+  <div id="root"></div>
+  <script language="JavaScript" src="https://dunsregistered.dnb.com" type="text/javascript"></script>
+  <script>
+    (function () {
+      var expenseUrl = "https://costaff-expenses-frontend.vercel.app/expenses";
+      function normalizeExpenseLinks() {
+        document.querySelectorAll('a[href="https://expenses.costaffglobal.com"]').forEach(function (link) {
+          link.setAttribute("href", expenseUrl);
+          link.removeAttribute("target");
+        });
+      }
+      normalizeExpenseLinks();
+      var root = document.querySelector("#root") || document.body;
+      var expenseLinkObserver = new MutationObserver(normalizeExpenseLinks);
+      expenseLinkObserver.observe(root, { childList: true, subtree: true });
+      document.addEventListener("click", function (event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var target = event.target;
+        var link = target instanceof Element ? target.closest('a[href="' + expenseUrl + '"]') : null;
+        if (!link) return;
+        event.preventDefault();
+        window.location.assign(expenseUrl);
+      }, true);
+      var pages = [
+        { title: "Home", detail: "Talent as a Service for a faster, smarter workforce", path: "/" },
+        { title: "About Us", detail: "Our company, why CoStaff, company scale, candidate experience", path: "/about" },
+        { title: "Services", detail: "Talent as a Service, AI Recruitment, Contingent Staffing, Payroll and Compliance", path: "/services" },
+        { title: "Success Stories", detail: "Client outcomes, case studies, and success stories", path: "/success-stories" },
+        { title: "Careers", detail: "Jobs, opportunities, and joining the CoStaff team", path: "/careers" },
+        { title: "Contact Us", detail: "Office locations, email, phone, and enquiries", path: "/contact" },
+        { title: "Scale We Operate At", detail: "Recruiters, global reach, broad coverage, and flexible models", path: "/#scale" },
+        { title: "Candidate and Client Experience", detail: "How we support clients and candidates", path: "/#experience" }
+      ];
+      function normalize(value) {
+        return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      }
+      function initSiteSearch() {
+        var input = document.querySelector(".nav-search input");
+        var tools = input && input.closest(".nav-tools");
+        if (!input || !tools) return false;
+        if (tools.querySelector(".nav-search-results")) return true;
+        var panel = document.createElement("div");
+        panel.className = "nav-search-results";
+        panel.hidden = true;
+        panel.setAttribute("role", "listbox");
+        panel.setAttribute("aria-label", "Search results");
+        tools.appendChild(panel);
+        function closePanel() {
+          panel.hidden = true;
+          input.setAttribute("aria-expanded", "false");
+        }
+        function showResults() {
+          var query = normalize(input.value);
+          var words = query ? query.split(/\s+/) : [];
+          panel.replaceChildren();
+          if (!words.length) { closePanel(); return; }
+          var matches = pages.filter(function (page) {
+            var text = normalize(page.title + " " + page.detail);
+            return words.every(function (word) { return text.indexOf(word) !== -1; });
+          }).slice(0, 6);
+          if (!matches.length) {
+            var empty = document.createElement("div");
+            empty.className = "nav-search-empty";
+            empty.textContent = "No matching pages found";
+            panel.appendChild(empty);
+          } else {
+            matches.forEach(function (page) {
+              var link = document.createElement("a");
+              link.className = "nav-search-result";
+              link.href = page.path;
+              link.setAttribute("role", "option");
+              var title = document.createElement("strong");
+              title.textContent = page.title;
+              var detail = document.createElement("span");
+              detail.textContent = page.detail;
+              link.appendChild(title);
+              link.appendChild(detail);
+              panel.appendChild(link);
+            });
+          }
+          panel.hidden = false;
+          input.setAttribute("aria-expanded", "true");
+        }
+        input.setAttribute("aria-expanded", "false");
+        input.addEventListener("input", showResults);
+        input.addEventListener("keydown", function (event) {
+          if (event.key === "Escape") closePanel();
+          if (event.key === "Enter") {
+            var first = panel.querySelector("a");
+            if (first) { event.preventDefault(); first.click(); }
+          }
+        });
+        panel.addEventListener("click", function (event) {
+          var link = event.target.closest("a");
+          if (!link) return;
+          event.preventDefault();
+          var url = new URL(link.href, window.location.origin);
+          window.history.pushState({}, "", url.pathname + url.hash);
+          window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+          input.value = "";
+          closePanel();
+          if (url.hash) window.setTimeout(function () {
+            var target = document.querySelector(url.hash);
+            if (target) target.scrollIntoView({ behavior: "smooth" });
+          }, 100);
+        });
+        document.addEventListener("click", function (event) {
+          if (!tools.contains(event.target)) closePanel();
+        });
+        return true;
+      }
+      function startSearch() {
+        if (initSiteSearch()) return;
+        var root = document.querySelector("#root") || document.body;
+        var observer = new MutationObserver(function () {
+          if (initSiteSearch()) observer.disconnect();
+        });
+        observer.observe(root, { childList: true, subtree: true });
+        window.setTimeout(function () { observer.disconnect(); }, 15000);
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", startSearch, { once: true });
+      } else {
+        startSearch();
+      }
+    })();
+  </script>
+</body>
+
+</html>

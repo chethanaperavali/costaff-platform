@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+
+**/cors_debug.txt
+**/supabase/.temp/
+
+node_modules/
+__pycache__/
+.next/
