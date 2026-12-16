@@ -60,6 +60,7 @@ export default function Home() {
   const [data, setData] = useState(demoOnlyMode ? demoInitialData : null);
   const [expenses, setExpenses] = useState(demoOnlyMode ? demoInitialExpenses : []);
   const [employees, setEmployees] = useState(demoOnlyMode ? demoEmployees : []);
+  const [employeeSearch, setEmployeeSearch] = useState('');
   const expensesRef = useRef(expenses);
   const employeesRef = useRef(employees);
   const profileRef = useRef(profile);
@@ -194,7 +195,7 @@ export default function Home() {
       setData(dash);
       setExpenses(all);
       setNotifications(notices);
-      if (me.role === 'manager') {
+      if (me.role === 'manager' || me.role === 'admin') {
         const [people, book, summary] = await Promise.all([call('/api/v1/employees'), call('/api/v1/ledger'), call('/api/v1/reports/summary')]);
         setEmployees(people);
         setLedger(book);
@@ -392,6 +393,14 @@ export default function Home() {
     e.preventDefault();
     const form = e.currentTarget;
     const v = new FormData(form);
+    const inviteRole = v.get('role');
+    const selectedManager = v.get('manager_id');
+
+    if (inviteRole !== 'manager' && !selectedManager) {
+      setError('Please select an active Manager for this Employee or Supervisor.');
+      return;
+    }
+
     await act(async () => {
       const created = await call('/api/v1/employees/invite', {
         method: 'POST',
@@ -402,12 +411,16 @@ export default function Home() {
           department: v.get('department') || null,
           supervisor_id: v.get('supervisor_id') || null,
           manager_id: v.get('manager_id') || null,
+          date_of_joining: v.get('date_of_joining') || null,
         }),
       });
       setEmployees((current) => [
         ...current,
         {
           id: created.id,
+          employee_code: created.employee_code,
+          date_of_joining: created.date_of_joining,
+          onboarded_at: created.onboarded_at,
           full_name: created.full_name,
           email: created.email,
           role: created.role,
@@ -625,7 +638,7 @@ export default function Home() {
         </section>
         <section className="auth-main">
           <div className="login-card login-card-auth">
-            <a className="back-home" href={marketingUrl}>← Back to CoStaff website</a>
+            <a className="back-home" href={marketingUrl}>Back to home</a>
             <span className="auth-form-eyebrow">WELCOME BACK</span>
             <h1>Sign in to your workspace</h1>
             <p>Use your work email and password to continue.</p>
@@ -639,7 +652,7 @@ export default function Home() {
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
               </label>
               {(loginError || error) && <div className="error">{loginError || error}</div>}
-              <button disabled={busy || loadingProfile}>{busy ? 'Signing in…' : loadingProfile ? 'Loading workspace…' : 'Sign in'}</button>
+              <button disabled={busy || loadingProfile}>{busy ? 'Signing in...' : 'Sign in'}</button>
             </form>
             {token && !demoMode && (
               <button type="button" className="demo-access" disabled={busy || loadingProfile} onClick={() => void load()}>
@@ -656,14 +669,14 @@ export default function Home() {
                 <p className="demo-note">Sample data only. Demo changes stay in this browser.</p>
               </div>
             )}
-            <div className="auth-privacy"><span aria-hidden="true">●</span> Your company workspace is private and role-protected.</div>
+            <div className="auth-privacy"><span aria-hidden="true">🔒</span> Your information is kept secure.</div>
           </div>
         </section>
       </main>
     );
 
   const unread = notifications.filter((n) => !n.is_read).length;
-  const nav = ['Overview', 'Expense requests', ...(profile.role === 'employee' ? [] : ['Approvals']), ...(profile.role === 'manager' ? ['People', 'Ledger', 'Reports'] : [])];
+  const nav = ['Overview', 'Expense requests', ...(profile.role === 'employee' || profile.role === 'admin' ? [] : ['Approvals']), ...(profile.role === 'manager' || profile.role === 'admin' ? ['People', 'Ledger', 'Reports'] : [])];
   const canSubmit = profile.role === 'employee' || profile.role === 'supervisor' || profile.role === 'manager';
 
   return (
@@ -685,7 +698,7 @@ export default function Home() {
         </button>
       </aside>
       <section className="main">
-        {demoMode && <div className="demo-banner">Demo mode — sample data only. Changes are temporary and do not reach company records.</div>}
+        {demoMode && <div className="demo-banner">Demo mode - Sample data</div>}
         <header>
           <div>
             <small>{profile.role.toUpperCase()} DASHBOARD</small>
@@ -712,7 +725,7 @@ export default function Home() {
                     </button>
                   ))
                 ) : (
-                  <p className="empty">You’re all caught up.</p>
+                  <p className="empty">You're all caught up.</p>
                 )}
               </div>
             )}
@@ -732,14 +745,14 @@ export default function Home() {
               </h2>
               <p>Submit a claim in moments. Track each step from submission to reimbursement.</p>
               <button className="primary" onClick={() => setShowExpense(true)}>
-                Add an expense <span aria-hidden="true">→</span>
+                Add an expense <span aria-hidden="true">+</span>
               </button>
             </div>
             <div className="hero-visual" aria-hidden="true">
               <div className="hero-ring" />
               <div className="hero-claim">
                 <span className="hero-claim-label">LATEST CLAIM</span>
-                <strong>₹2,800</strong>
+                <strong>\u20B9 2,800</strong>
                 <span className="hero-status">
                   <i />
                   Awaiting review
@@ -750,7 +763,7 @@ export default function Home() {
           </section>
         )}
         <div className="privacy">
-          <span>●</span> Notifications are in-app only. Invoice details stay on the expense record.
+          <span aria-hidden="true">🔔</span> Notifications are in-app only. Invoice details stay on the expense record.
         </div>
         {error && <div className="error banner">{error}</div>}
         {notice && (
@@ -777,12 +790,12 @@ export default function Home() {
               </article>
               <article>
                 <small>TOTAL REQUESTED</small>
-                <strong>₹{Number(data?.total_requested || 0).toLocaleString('en-IN')}</strong>
+                <strong>{'\u20B9 '}{Number(data?.total_requested || 0).toLocaleString('en-IN')}</strong>
                 <span>Across visible expenses</span>
               </article>
               <article>
                 <small>REFUNDED</small>
-                <strong>₹{Number(data?.total_refunded || 0).toLocaleString('en-IN')}</strong>
+                <strong>{'\u20B9 '}{Number(data?.total_refunded || 0).toLocaleString('en-IN')}</strong>
                 <span>Recorded reimbursements</span>
               </article>
               <article>
@@ -791,6 +804,69 @@ export default function Home() {
                 <span>Internal notifications</span>
               </article>
             </div>
+            {profile.role === 'admin' && (
+              <div className="panel">
+                <div className="section-heading">
+                  <div>
+                    <h2>Company overview</h2>
+                    <p>Team, expense status and approved amounts.</p>
+                  </div>
+                </div>
+
+                <h3>Team overview</h3>
+                <div className="cards">
+                  {[
+                    ['EMPLOYEES', data?.people_counts?.employees],
+                    ['SUPERVISORS', data?.people_counts?.supervisors],
+                    ['MANAGERS', data?.people_counts?.managers],
+                    ['ADMINS', data?.people_counts?.admins]
+                  ].map(([label, value]) => (
+                    <article key={label}>
+                      <small>{label}</small>
+                      <strong>{value ?? 0}</strong>
+                      <span>Active accounts</span>
+                    </article>
+                  ))}
+                </div>
+
+                <h3>Expense status</h3>
+                <div className="cards">
+                  {[
+                    ['SUBMITTED', data?.expense_status_counts?.submitted],
+                    ['PENDING', data?.expense_status_counts?.pending],
+                    ['APPROVED', data?.expense_status_counts?.approved],
+                    ['REJECTED', data?.expense_status_counts?.rejected],
+                    ['ON HOLD', data?.expense_status_counts?.on_hold],
+		    ['REFUNDED', data?.expense_status_counts?.refunded]
+                  ].map(([label, value]) => (
+                    <article key={label}>
+                      <small>{label}</small>
+                      <strong>{value ?? 0}</strong>
+                      <span>Expense requests</span>
+                    </article>
+                  ))}
+                </div>
+
+                <h3>Financial overview</h3>
+                <div className="cards">
+                  <article>
+                    <small>TOTAL APPROVED</small>
+                    <strong>{'\u20B9 '}{Number(data?.total_approved || 0).toLocaleString('en-IN')}</strong>
+                    <span>Approved expense amounts</span>
+                  </article>
+                  <article>
+                    <small>TOTAL REFUNDED</small>
+                    <strong>{'\u20B9 '}{Number(data?.total_refunded || 0).toLocaleString('en-IN')}</strong>
+                    <span>Amounts already refunded</span>
+                  </article>
+                  <article>
+                    <small>TOTAL OUTSTANDING</small>
+                    <strong>{'\u20B9 '}{Number(data?.total_outstanding || 0).toLocaleString('en-IN')}</strong>
+                    <span>Approved but not yet refunded</span>
+                  </article>
+                </div>
+              </div>
+            )}
             <div className="panel">
               <div className="section-heading">
                 <div>
@@ -825,7 +901,7 @@ export default function Home() {
               )}
             </div>
             <div className="filters">
-              <input placeholder="Search category, description, supplier…" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input placeholder="Search category, description, supplier" value={query} onChange={(e) => setQuery(e.target.value)} />
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 {['pending_supervisor', 'pending_manager', 'approved', 'rejected', 'on_hold', 'refunded'].map((s) => (
@@ -881,34 +957,48 @@ export default function Home() {
             />
           </div>
         )}
-        {section === 'People' && profile.role === 'manager' && (
+        {section === 'People' && (profile.role === 'manager' || profile.role === 'admin') && (
           <div className="panel">
             <div className="section-heading">
               <div>
                 <h2>People and reporting</h2>
-                <p>Manage account status, role and supervisor limits.</p>
+                <p>Search employees, review onboarding details and manage reporting assignments.</p>
               </div>
-              <button className="primary" onClick={() => setShowInvite(true)}>
-                Add employee
-              </button>
+              {profile.role === 'admin' && (
+                <button className="primary" onClick={() => setShowInvite(true)}>
+                  Add employee
+                </button>
+              )}
             </div>
+            <label className="search-field">
+              Search employees
+              <input value={employeeSearch} onChange={(e) => setEmployeeSearch(e.target.value)} placeholder="Search by employee ID, name, email, role or department" />
+            </label>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
+                    <th>Employee ID</th>
                     <th>Name</th>
                     <th>Email</th>
                     <th>Role</th>
                     <th>Supervisor</th>
                     <th>Manager</th>
                     <th>Department</th>
+                    <th>Date joined</th>
+                    <th>Onboarded</th>
+		    <th>Expense Requests</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {employees.map((p) => (
+                  {employees.filter((p) => {
+                    const term = employeeSearch.trim().toLowerCase();
+                    return !term || [p.employee_code, p.full_name, p.email, p.role, p.department].some((value) => String(value || '').toLowerCase().includes(term));
+                  }).map((p) => (
                     <tr key={p.id}>
+                      <td>{p.employee_code || '—'}</td>
                       <td>{p.full_name}</td>
                       <td>{p.email}</td>
                       <td>
@@ -916,36 +1006,51 @@ export default function Home() {
                         {p.role === 'supervisor' && <small className="subline">Limit: {money(p.approval_limit ?? 0)}</small>}
                       </td>
                       <td>
-                        <select aria-label="Supervisor" value={p.supervisor_id || ''} onChange={(e) => void updateProfile(p, { supervisor_id: e.target.value || null })}>
-                          <option value="">Unassigned</option>
-                          {employees
-                            .filter((s) => s.role === 'supervisor' && s.is_active && s.id !== p.id)
-                            .map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.full_name}
-                              </option>
-                            ))}
-                        </select>
+                        {profile.role === 'admin' ? (
+                          <select aria-label="Supervisor" value={p.supervisor_id || ''} onChange={(e) => void updateProfile(p, { supervisor_id: e.target.value || null })}>
+                            <option value="">Unassigned</option>
+                            {employees
+                              .filter((s) => s.role === 'supervisor' && s.is_active && s.id !== p.id)
+                              .map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.full_name}
+                                </option>
+                              ))}
+                          </select>
+                        ) : (
+                          employees.find((s) => s.id === p.supervisor_id)?.full_name || 'Unassigned'
+                        )}
                       </td>
                       <td>
-                        <select aria-label="Manager" value={p.manager_id || ''} onChange={(e) => void updateProfile(p, { manager_id: e.target.value || null })}>
-                          <option value="">Unassigned</option>
-                          {employees
-                            .filter((m) => m.role === 'manager' && m.is_active)
-                            .map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.full_name}
-                              </option>
-                            ))}
-                        </select>
+                        {profile.role === 'admin' ? (
+                          <select aria-label="Manager" value={p.manager_id || ''} onChange={(e) => void updateProfile(p, { manager_id: e.target.value || null })}>
+                            <option value="">Unassigned</option>
+                            {employees
+                              .filter((m) => m.role === 'manager' && m.is_active)
+                              .map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.full_name}
+                                </option>
+                              ))}
+                          </select>
+                        ) : (
+                          employees.find((m) => m.id === p.manager_id)?.full_name || 'Unassigned'
+                        )}
                       </td>
                       <td>{p.department || '—'}</td>
+                      <td>{p.date_of_joining ? new Date(`${p.date_of_joining}T00:00:00`).toLocaleDateString() : '—'}</td>
+                      <td>{p.onboarded_at ? new Date(p.onboarded_at).toLocaleString() : '—'}</td>
+		      <td>{p.expense_request_count ?? 0}</td>
                       <td>{p.is_active ? 'Active' : 'Inactive'}</td>
                       <td className="actions">
-                        {p.role === 'supervisor' && <button onClick={() => setActionModal({ kind: 'set-limit', person: p })}>Set limit</button>}
-                        <button onClick={() => void updateProfile(p, { is_active: !p.is_active })}>{p.is_active ? 'Deactivate' : 'Reactivate'}</button>
-                        <button onClick={() => void resetCredentials(p)}>Reset login</button>
-                        {p.role === 'employee' && <button onClick={() => void updateProfile(p, { role: 'supervisor' })}>Promote</button>}
+                        {profile.role === 'admin' && p.role !== 'admin' && (
+                          <>
+                            {p.role === 'supervisor' && <button onClick={() => setActionModal({ kind: 'set-limit', person: p })}>Set limit</button>}
+                            <button onClick={() => void updateProfile(p, { is_active: !p.is_active })}>{p.is_active ? 'Deactivate' : 'Reactivate'}</button>
+                            <button onClick={() => void resetCredentials(p)}>Reset login</button>
+                            {p.role === 'employee' && <button onClick={() => void updateProfile(p, { role: 'supervisor' })}>Promote</button>}
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -954,7 +1059,7 @@ export default function Home() {
             </div>
           </div>
         )}
-        {section === 'Ledger' && profile.role === 'manager' && (
+        {section === 'Ledger' && (profile.role === 'manager' || profile.role === 'admin') && (
           <div className="panel">
             <div className="section-heading">
               <div>
@@ -994,7 +1099,7 @@ export default function Home() {
             </div>
           </div>
         )}
-        {section === 'Reports' && profile.role === 'manager' && (
+        {section === 'Reports' && (profile.role === 'manager' || profile.role === 'admin') && (
           <div className="panel">
             <div className="section-heading">
               <div>
@@ -1091,7 +1196,7 @@ export default function Home() {
           </form>
         </Modal>
       )}
-      {showInvite && (
+      {profile.role === 'admin' && showInvite && (
         <Modal title="Add a user" close={() => setShowInvite(false)}>
           <form className="form-grid" onSubmit={submitInvite}>
             <label>
@@ -1113,6 +1218,10 @@ export default function Home() {
             <label>
               Department
               <input name="department" />
+            </label>
+            <label>
+              Date of joining
+              <input name="date_of_joining" type="date" />
             </label>
             <label>
               Manager
@@ -1349,7 +1458,7 @@ export default function Home() {
 }
 
 function money(value) {
-  return `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  return `\u20B9 ${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
 function ExpenseTable({

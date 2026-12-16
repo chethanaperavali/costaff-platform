@@ -1476,3 +1476,17 @@ tbody tr:hover {
     transition-duration: .01ms !important;
   }
 }
+
+/* Phase 1 employee directory search */
+.search-field {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0 0 16px;
+  color: var(--muted, #667085);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.search-field input {
+  width: 100%;
+}

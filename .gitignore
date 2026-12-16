@@ -8,3 +8,24 @@
 node_modules/
 __pycache__/
 .next/
+# Python virtual environments
+venv/
+**/venv/
+.venv/
+**/.venv/
+
+# Deployment configuration
+.vercel/
+**/.vercel/
+
+# Secret keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated files
+*.log
+coverage/
+dist/
+build/
