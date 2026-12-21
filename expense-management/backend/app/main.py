@@ -36,14 +36,23 @@ SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
 SMTP_FROM_EMAIL = os.getenv('SMTP_FROM_EMAIL', SMTP_USERNAME)
 SMTP_USE_SSL = os.getenv('SMTP_USE_SSL', 'false').lower() == 'true'
 APP = FastAPI(title='CoStaff Expense Management API', version='1.0.0')
-origins = [x.strip() for x in os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',') if x.strip()]
-# Explicitly add localhost:3001 for development
-if 'http://localhost:3001' not in origins:
-    origins.append('http://localhost:3001')
-with open(r'C:\Users\Chethana P\CoStaff\expense-management\backend\cors_debug.txt', 'w') as f:
-    f.write(f"CORS Origins loaded: {origins}\n")
-# Allow all origins for testing
-APP.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
+origins = [
+    x.strip()
+    for x in os.getenv(
+        'CORS_ORIGINS',
+        'http://localhost:3000,http://localhost:3001'
+    ).split(',')
+    if x.strip()
+]
+
+APP.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
+)
+
 app = APP
 
 
