@@ -669,7 +669,7 @@ export default function Home() {
                 <p className="demo-note">Sample data only. Demo changes stay in this browser.</p>
               </div>
             )}
-            <div className="auth-privacy"><span aria-hidden="true">🔒</span> Your information is kept secure.</div>
+            <div className="auth-privacy"><span aria-hidden="true">🔔</span> Your information is kept secure.</div>
           </div>
         </section>
       </main>
@@ -678,6 +678,21 @@ export default function Home() {
   const unread = notifications.filter((n) => !n.is_read).length;
   const nav = ['Overview', 'Expense requests', ...(profile.role === 'employee' || profile.role === 'admin' ? [] : ['Approvals']), ...(profile.role === 'manager' || profile.role === 'admin' ? ['People', 'Ledger', 'Reports'] : [])];
   const canSubmit = profile.role === 'employee' || profile.role === 'supervisor' || profile.role === 'manager';
+
+  const reportCategoryColors = ['#16B8A6', '#8064E8', '#FF8066', '#F4B740', '#438EE8', '#E66BAA', '#75B84A', '#9B78C8'];
+  const reportCategoryEntries = Object.entries(report.by_category || {})
+    .map(([name, amount]) => ({ name, amount: Number(amount) }))
+    .filter((item) => Number.isFinite(item.amount) && item.amount > 0);
+  const reportCategoryTotal = reportCategoryEntries.reduce((sum, item) => sum + item.amount, 0);
+  let reportChartPosition = 0;
+  const reportChartSegments = reportCategoryEntries.map((item, index) => {
+    const start = reportChartPosition;
+    reportChartPosition += (item.amount / Math.max(1, reportCategoryTotal)) * 100;
+    return { ...item, color: reportCategoryColors[index % reportCategoryColors.length], start, end: reportChartPosition, percent: (item.amount / Math.max(1, reportCategoryTotal)) * 100 };
+  });
+  const reportPieGradient = reportChartSegments.length
+    ? `conic-gradient(${reportChartSegments.map((item) => `${item.color} ${item.start}% ${item.end}%`).join(', ')})`
+    : '#e9edf3';
 
   return (
     <main className="shell">
@@ -758,12 +773,12 @@ export default function Home() {
                   Awaiting review
                 </span>
               </div>
-              <span className="hero-chip">✓ Receipt ready</span>
+              <span className="hero-chip">-“ Receipt ready</span>
             </div>
           </section>
         )}
         <div className="privacy">
-          <span aria-hidden="true">🔔</span> Notifications are in-app only. Invoice details stay on the expense record.
+       <span aria-hidden="true">🔔</span> Notifications are in-app only. Invoice details stay on the expense record.
         </div>
         {error && <div className="error banner">{error}</div>}
         {notice && (
@@ -998,7 +1013,7 @@ export default function Home() {
                     return !term || [p.employee_code, p.full_name, p.email, p.role, p.department].some((value) => String(value || '').toLowerCase().includes(term));
                   }).map((p) => (
                     <tr key={p.id}>
-                      <td>{p.employee_code || '—'}</td>
+                      <td>{p.employee_code || '-'}</td>
                       <td>{p.full_name}</td>
                       <td>{p.email}</td>
                       <td>
@@ -1037,9 +1052,9 @@ export default function Home() {
                           employees.find((m) => m.id === p.manager_id)?.full_name || 'Unassigned'
                         )}
                       </td>
-                      <td>{p.department || '—'}</td>
-                      <td>{p.date_of_joining ? new Date(`${p.date_of_joining}T00:00:00`).toLocaleDateString() : '—'}</td>
-                      <td>{p.onboarded_at ? new Date(p.onboarded_at).toLocaleString() : '—'}</td>
+                      <td>{p.department || '-'}</td>
+                      <td>{p.date_of_joining ? new Date(`${p.date_of_joining}T00:00:00`).toLocaleDateString() : '-'}</td>
+                      <td>{p.onboarded_at ? new Date(p.onboarded_at).toLocaleString() : '-'}</td>
 		      <td>{p.expense_request_count ?? 0}</td>
                       <td>{p.is_active ? 'Active' : 'Inactive'}</td>
                       <td className="actions">
@@ -1091,7 +1106,7 @@ export default function Home() {
                       <td>{money(r.requested_amount)}</td>
                       <td>{money(r.approved_amount)}</td>
                       <td>{money(r.refunded_amount)}</td>
-                      <td>{String(r.payment_reference || '—')}</td>
+                      <td>{String(r.payment_reference || '-')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1117,15 +1132,38 @@ export default function Home() {
             <p>
               Pending approvals: <strong>{String(report.pending_approvals || 0)}</strong>
             </p>
-            <h3>By category</h3>
-            <div className="report-bars">
-              {Object.entries((report.by_category || {})).map(([k, v]) => (
-                <div key={k}>
-                  <span>{k}</span>
-                  <b style={{ width: `${Math.max(4, Math.min(100, (v / Math.max(1, ...Object.values((report.by_category || {})))) * 100))}%` }} />
-                  <small>{money(v)}</small>
+            <div className="report-chart-card">
+              <div className="report-chart-heading">
+                <div>
+                  <h3>Expense breakdown</h3>
+                  <p>See how spending is distributed across categories.</p>
                 </div>
-              ))}
+                <span className="report-category-count">{reportCategoryEntries.length} categories</span>
+              </div>
+              {reportChartSegments.length > 0 ? (
+                <div className="report-chart-layout">
+                  <div className="report-donut" style={{ background: reportPieGradient }}>
+                    <div className="report-donut-hole">
+                      <span>Total expenses</span>
+                      <strong>{money(reportCategoryTotal)}</strong>
+                    </div>
+                  </div>
+                  <div className="report-legend">
+                    {reportChartSegments.map((item) => (
+                      <div className="report-legend-row" key={item.name}>
+                        <span className="report-color-dot" style={{ backgroundColor: item.color }} />
+                        <div className="report-legend-name">
+                          <strong>{item.name}</strong>
+                          <small>{item.percent.toFixed(1)}%</small>
+                        </div>
+                        <b>{money(item.amount)}</b>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="report-empty-state">No category data available yet.</div>
+              )}
             </div>
             <h3>By employee</h3>
             <div className="chips">
