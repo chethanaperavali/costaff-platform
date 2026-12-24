@@ -679,7 +679,7 @@ export default function Home() {
   const nav = ['Overview', 'Expense requests', ...(profile.role === 'employee' || profile.role === 'admin' ? [] : ['Approvals']), ...(profile.role === 'manager' || profile.role === 'admin' ? ['People', 'Ledger', 'Reports'] : [])];
   const canSubmit = profile.role === 'employee' || profile.role === 'supervisor' || profile.role === 'manager';
 
-  const reportCategoryColors = ['#16B8A6', '#8064E8', '#FF8066', '#F4B740', '#438EE8', '#E66BAA', '#75B84A', '#9B78C8'];
+  const reportCategoryColors = ['#42998F', '#8874B8', '#D77E70', '#C99B43', '#638FC4', '#B77D9C', '#829C65', '#9B83AC'];
   const reportCategoryEntries = Object.entries(report.by_category || {})
     .map(([name, amount]) => ({ name, amount: Number(amount) }))
     .filter((item) => Number.isFinite(item.amount) && item.amount > 0);
@@ -1601,3 +1601,4 @@ function Modal({ title, close, children }) {
     </div>
   );
 }
+
